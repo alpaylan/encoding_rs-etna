@@ -12,11 +12,12 @@ homepage = "https://docs.rs/encoding_rs/"
 repository = "https://github.com/hsivonen/encoding_rs"
 keywords = ["encoding", "web", "unicode", "charset"]
 categories = ["text-processing", "encoding", "web-programming", "internationalization"]
-rust-version = "1.40"
+rust-version = "1.70"
 
 [features]
-default = ["alloc"]
+default = ["alloc", "etna"]
 alloc = []
+etna = ["alloc"]
 simd-accel = ["any_all_workaround", "rustversion"]
 less-slow-kanji-encode = []
 less-slow-big5-hanzi-encode = []
@@ -37,6 +38,12 @@ cfg-if = "1.0"
 serde = { version = "1.0", optional = true }
 any_all_workaround = { version = "0.1.0" , optional = true }
 rustversion = { version = "1.0.19", optional = true }
+# ETNA framework dependencies — linked by src/bin/etna.rs.
+proptest = "1.11.0"
+quickcheck = { path = "/Users/akeles/Programming/projects/PbtBenchmark/quickcheck", features = ["etna"] }
+crabcheck = { path = "/Users/akeles/Programming/projects/PbtBenchmark/crabcheck" }
+hegeltest = "0.3.7"
+rand = "0.9"
 
 [dev-dependencies]
 serde_derive = "1.0"
@@ -44,7 +51,22 @@ bincode = "1.0"
 serde_json = "1.0"
 
 [profile.release]
-lto = true
+# ETNA: keep debug info + debug assertions so internal invariants panic and
+# backtraces are usable when the runner catches.
+lto = false
+debug = true
+debug-assertions = true
+
+[profile.bench]
+debug = true
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(fuzzing)'] }
+
+[[bin]]
+name = "etna"
+path = "src/bin/etna.rs"
+
+[[test]]
+name = "etna_witnesses"
+path = "tests/etna_witnesses.rs"

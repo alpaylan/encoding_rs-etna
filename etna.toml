@@ -1,0 +1,58 @@
+# ETNA workload index for encoding_rs.
+#
+# One [[variant]] per injected mutation. Source of truth for variant->property
+# mapping. Every other fact is derivable from the source tree:
+#   - ls patches/*.patch                                (patch-based variants)
+#   - grep -rn "pub fn property_" src/etna.rs           (property functions)
+#   - grep -rn "fn witness_.*_case_" tests/             (witness tests)
+#
+# Base commit for this workload is HEAD of master on this tree. Every
+# etna/<variant> branch is master + exactly one patch applied on top.
+#
+# All properties in this workload are *panic-freedom* assertions against a
+# public API. The property function returns Pass whenever the call returns
+# without panicking; the adapter's catch_unwind captures any panic and
+# reports a counterexample. The mutations reintroduce the exact panic that
+# the upstream fix commit silenced.
+
+name = "encoding_rs"
+language = "Rust"
+
+[[variant]]
+name = "overlong_label_panic_b9c57c2_1"
+property = "for_label_no_panic"
+injection = "patch"
+patch = "patches/overlong_label_panic_b9c57c2_1.patch"
+source_commit = "b9c57c278742e095889c2ee1354c3efbd3eb7274"
+witnesses = [
+    "witness_for_label_no_panic_case_twenty_a",
+    "witness_for_label_no_panic_case_twenty_z_upper",
+]
+frameworks = ["proptest", "quickcheck", "crabcheck", "hegel"]
+files = ["src/lib.rs"]
+
+[[variant]]
+name = "ncr_short_buffer_panic_234bf08f_1"
+property = "short_buffer_encode_no_panic"
+injection = "patch"
+patch = "patches/ncr_short_buffer_panic_234bf08f_1.patch"
+source_commit = "234bf08f703e0e5cccdd35b1d009e64ac95b450c"
+witnesses = [
+    "witness_short_buffer_encode_no_panic_case_empty_dst_nonempty_text",
+    "witness_short_buffer_encode_no_panic_case_five_byte_buffer",
+]
+frameworks = ["proptest", "quickcheck", "crabcheck", "hegel"]
+files = ["src/lib.rs"]
+
+[[variant]]
+name = "encode_utf16_ncr_spill_panic_d894e27_1"
+property = "short_buffer_encode_utf16_no_panic"
+injection = "patch"
+patch = "patches/encode_utf16_ncr_spill_panic_d894e27_1.patch"
+source_commit = "d894e27dfad14ec3b76e39e99dbb4fd00552a1dc"
+witnesses = [
+    "witness_short_buffer_encode_utf16_no_panic_case_one_unmappable",
+    "witness_short_buffer_encode_utf16_no_panic_case_two_unmappables",
+]
+frameworks = ["proptest", "quickcheck", "crabcheck", "hegel"]
+files = ["src/lib.rs"]
