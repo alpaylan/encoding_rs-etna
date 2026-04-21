@@ -1,0 +1,22 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index e407ba3..1181584 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -2794,7 +2794,7 @@ impl Encoding {
+                             break;
+                         }
+                         b'A'..=b'Z' => {
+-                            if trimmed_pos == LONGEST_LABEL_LENGTH {
++                            if trimmed_pos > LONGEST_LABEL_LENGTH {
+                                 // There's no encoding with a label this long
+                                 return None;
+                             }
+@@ -2803,7 +2803,7 @@ impl Encoding {
+                             continue;
+                         }
+                         b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b':' | b'.' => {
+-                            if trimmed_pos == LONGEST_LABEL_LENGTH {
++                            if trimmed_pos > LONGEST_LABEL_LENGTH {
+                                 // There's no encoding with a label this long
+                                 return None;
+                             }

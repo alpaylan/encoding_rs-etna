@@ -1,0 +1,17 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index e407ba3..2f77fd5 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -4588,12 +4588,6 @@ impl Encoder {
+         let effective_dst_len = if self.encoding().can_encode_everything() {
+             dst_len
+         } else {
+-            if dst_len < NCR_EXTRA {
+-                if src.is_empty() && !(last && self.has_pending_state()) {
+-                    return (CoderResult::InputEmpty, 0, 0, false);
+-                }
+-                return (CoderResult::OutputFull, 0, 0, false);
+-            }
+             dst_len - NCR_EXTRA
+         };
+         let mut had_unmappables = false;

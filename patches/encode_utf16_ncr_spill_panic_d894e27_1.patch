@@ -1,0 +1,27 @@
+diff --git a/src/lib.rs b/src/lib.rs
+index e407ba3..f397346 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -4825,22 +4825,6 @@ impl Encoder {
+                     // ASCII or the Roman state. We are allowed to generate any
+                     // printable ASCII excluding \ and ~.
+                     total_written += write_ncr(unmappable, &mut dst[total_written..]);
+-                    if total_written >= effective_dst_len {
+-                        if total_read == src.len() && !(last && self.has_pending_state()) {
+-                            return (
+-                                CoderResult::InputEmpty,
+-                                total_read,
+-                                total_written,
+-                                had_unmappables,
+-                            );
+-                        }
+-                        return (
+-                            CoderResult::OutputFull,
+-                            total_read,
+-                            total_written,
+-                            had_unmappables,
+-                        );
+-                    }
+                 }
+             }
+         }
