@@ -8,3 +8,8 @@ fuzz/target
 fuzz/Cargo.lock
 fuzz/artifacts
 fuzz/corpus
+.hegel/
+.marauders/
+.migration-cache/
+etna.log
+progress.jsonl

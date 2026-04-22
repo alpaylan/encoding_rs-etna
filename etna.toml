@@ -1,58 +1,85 @@
-# ETNA workload index for encoding_rs.
-#
-# One [[variant]] per injected mutation. Source of truth for variant->property
-# mapping. Every other fact is derivable from the source tree:
-#   - ls patches/*.patch                                (patch-based variants)
-#   - grep -rn "pub fn property_" src/etna.rs           (property functions)
-#   - grep -rn "fn witness_.*_case_" tests/             (witness tests)
-#
-# Base commit for this workload is HEAD of master on this tree. Every
-# etna/<variant> branch is master + exactly one patch applied on top.
-#
-# All properties in this workload are *panic-freedom* assertions against a
-# public API. The property function returns Pass whenever the call returns
-# without panicking; the adapter's catch_unwind captures any panic and
-# reports a counterexample. The mutations reintroduce the exact panic that
-# the upstream fix commit silenced.
-
 name = "encoding_rs"
-language = "Rust"
+language = "rust"
+crate = "encoding_rs"
+base_commit = "05dbc85645be5495d1517b9449a911bccea68c84"
 
-[[variant]]
-name = "overlong_label_panic_b9c57c2_1"
-property = "for_label_no_panic"
-injection = "patch"
+[[tasks]]
+mutations = ["overlong_label_panic_b9c57c2_1"]
+
+[tasks.source]
+repo = "https://github.com/hsivonen/encoding_rs"
+commits = ["b9c57c278742e095889c2ee1354c3efbd3eb7274"]
+commit_subjects = ["Make overlong bogus labels not panic."]
+summary = "`Encoding::for_label` trimmed labels into a fixed-size `[u8; LONGEST_LABEL_LENGTH]` buffer but used `==` to stop writing; an overlong alphanumeric label kept writing past index 18 and panicked with an index-out-of-bounds instead of returning `None`."
+
+[tasks.injection]
+kind = "patch"
+files = ["src/lib.rs"]
+locations = [{ file = "src/lib.rs" }]
 patch = "patches/overlong_label_panic_b9c57c2_1.patch"
-source_commit = "b9c57c278742e095889c2ee1354c3efbd3eb7274"
-witnesses = [
-    "witness_for_label_no_panic_case_twenty_a",
-    "witness_for_label_no_panic_case_twenty_z_upper",
-]
-frameworks = ["proptest", "quickcheck", "crabcheck", "hegel"]
-files = ["src/lib.rs"]
 
-[[variant]]
-name = "ncr_short_buffer_panic_234bf08f_1"
-property = "short_buffer_encode_no_panic"
-injection = "patch"
-patch = "patches/ncr_short_buffer_panic_234bf08f_1.patch"
-source_commit = "234bf08f703e0e5cccdd35b1d009e64ac95b450c"
-witnesses = [
-    "witness_short_buffer_encode_no_panic_case_empty_dst_nonempty_text",
-    "witness_short_buffer_encode_no_panic_case_five_byte_buffer",
-]
-frameworks = ["proptest", "quickcheck", "crabcheck", "hegel"]
-files = ["src/lib.rs"]
+[tasks.bug]
+short_name = "overlong_label_panic"
+invariant = "`Encoding::for_label(bytes)` must never panic; for any unknown label it must return `None`."
+how_triggered = "In `Encoding::for_label`, the two bounds checks `if trimmed_pos == LONGEST_LABEL_LENGTH` are changed to `if trimmed_pos > LONGEST_LABEL_LENGTH`. On the 20th alphanumeric byte, `trimmed[trimmed_pos]` is written with `trimmed_pos == 19 == LONGEST_LABEL_LENGTH`, which is the first index *past* the end of the 19-byte `trimmed` buffer, so the write panics with `index out of bounds: the len is 19 but the index is 19`."
 
-[[variant]]
-name = "encode_utf16_ncr_spill_panic_d894e27_1"
-property = "short_buffer_encode_utf16_no_panic"
-injection = "patch"
+[[tasks.tasks]]
+property = "ForLabelNoPanic"
+witnesses = [
+  { test_fn = "witness_for_label_no_panic_case_twenty_a" },
+  { test_fn = "witness_for_label_no_panic_case_twenty_z_upper" },
+]
+
+[[tasks]]
+mutations = ["ncr_short_buffer_panic_234bf08_1"]
+
+[tasks.source]
+repo = "https://github.com/hsivonen/encoding_rs"
+commits = ["234bf08f703e0e5cccdd35b1d009e64ac95b450c"]
+commit_subjects = ["Avoid panic when the output buffer is too short for an NCR."]
+summary = "`Encoder::encode_from_utf8` subtracted `NCR_EXTRA` from the destination length without first checking that the buffer was long enough; on a non-UTF target the subtraction underflowed `usize`, and the huge subslice index panicked instead of returning `CoderResult::OutputFull`."
+
+[tasks.injection]
+kind = "patch"
+files = ["src/lib.rs"]
+locations = [{ file = "src/lib.rs" }]
+patch = "patches/ncr_short_buffer_panic_234bf08_1.patch"
+
+[tasks.bug]
+short_name = "ncr_short_buffer_panic"
+invariant = "`Encoder::encode_from_utf8(src, dst, last)` must return a `CoderResult` for every `dst` length, including `dst.len() < NCR_EXTRA` (10), instead of panicking."
+how_triggered = "In `Encoder::encode_from_utf8`, the `if dst_len < NCR_EXTRA { return (CoderResult::OutputFull, 0, 0, false); }` guard is removed. On a non-UTF target encoding (e.g. `windows-1252`), `can_encode_everything()` is `false`, so the `else` branch evaluates `dst_len - NCR_EXTRA` with `dst_len < 10`. The subtraction underflows to a huge `usize`, which is then used to subslice `dst`, and the subslice index panics with `range end index … out of range for slice of length N`."
+
+[[tasks.tasks]]
+property = "ShortBufferEncodeNoPanic"
+witnesses = [
+  { test_fn = "witness_short_buffer_encode_no_panic_case_empty_dst_nonempty_text" },
+  { test_fn = "witness_short_buffer_encode_no_panic_case_five_byte_buffer" },
+]
+
+[[tasks]]
+mutations = ["encode_utf16_ncr_spill_panic_d894e27_1"]
+
+[tasks.source]
+repo = "https://github.com/hsivonen/encoding_rs"
+commits = ["d894e27dfad14ec3b76e39e99dbb4fd00552a1dc"]
+commit_subjects = ["Fix subslicing with bad indices in `Encoder::encode_from_utf16`."]
+summary = "`Encoder::encode_from_utf16` advanced `total_written` past `effective_dst_len` when writing an NCR into a buffer that had room for exactly one NCR but not another, then subsliced `dst[total_written..effective_dst_len]` with `total_written > effective_dst_len` and panicked; the fix stops iterating as soon as the NCR consumes all remaining room."
+
+[tasks.injection]
+kind = "patch"
+files = ["src/lib.rs"]
+locations = [{ file = "src/lib.rs" }]
 patch = "patches/encode_utf16_ncr_spill_panic_d894e27_1.patch"
-source_commit = "d894e27dfad14ec3b76e39e99dbb4fd00552a1dc"
+
+[tasks.bug]
+short_name = "encode_utf16_ncr_spill_panic"
+invariant = "`Encoder::encode_from_utf16(src, dst, last)` must not panic when the caller supplies a `dst` that has room for exactly one NCR but *less* than room for another. It must return `CoderResult::OutputFull` / `InputEmpty`."
+how_triggered = "In `Encoder::encode_from_utf16`, the early-return block that checks `if total_written >= effective_dst_len { ... }` *after* `write_ncr(unmappable, &mut dst[total_written..])` is removed. An unmappable code unit (e.g. `U+4E00` in `windows-1252`) writes an 8-byte NCR (`&#19968;`) at `total_written`; with `effective_dst_len = dst.len() - NCR_EXTRA = 1` and `total_written = 8`, the *next* iteration subslices `&mut dst[total_written..effective_dst_len]` with `total_written (8) > effective_dst_len (1)` and panics with `slice index starts at 8 but ends at 1`."
+
+[[tasks.tasks]]
+property = "ShortBufferEncodeUtf16NoPanic"
 witnesses = [
-    "witness_short_buffer_encode_utf16_no_panic_case_one_unmappable",
-    "witness_short_buffer_encode_utf16_no_panic_case_two_unmappables",
+  { test_fn = "witness_short_buffer_encode_utf16_no_panic_case_one_unmappable" },
+  { test_fn = "witness_short_buffer_encode_utf16_no_panic_case_two_unmappables" },
 ]
-frameworks = ["proptest", "quickcheck", "crabcheck", "hegel"]
-files = ["src/lib.rs"]
