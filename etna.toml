@@ -1,5 +1,6 @@
 name = "encoding_rs"
 language = "rust"
+strategies = ["proptest", "quickcheck", "crabcheck", "hegel"]
 crate = "encoding_rs"
 base_commit = "05dbc85645be5495d1517b9449a911bccea68c84"
 
